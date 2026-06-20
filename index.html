@@ -274,20 +274,19 @@
 
   // ---------- 相手チーム ----------
   const oppPlayers = [
-    {id:'OPP1', label:'相手1'},
-    {id:'OPP2', label:'相手2'},
-    {id:'OPP3', label:'相手3'},
-    {id:'OPP4', label:'相手4'},
-    {id:'OPP5', label:'相手5'},
-    {id:'OPP6', label:'相手6'},
+    {id:'OPP_S',   label:'S',   basePos:1},
+    {id:'OPP_OH1', label:'OH1', basePos:2},
+    {id:'OPP_MB1', label:'MB1', basePos:3},
+    {id:'OPP_OP',  label:'OP',  basePos:4},
+    {id:'OPP_OH2', label:'OH2', basePos:5},
+    {id:'OPP_MB2', label:'MB2', basePos:6},
   ];
-  const oppDefaultPos = [4,3,2,5,6,1]; // 自チームと同じゾーン座標を使い、ミラー表示する
 
-  oppPlayers.forEach((p, i)=>{
+  oppPlayers.forEach((p)=>{
     p.zone = oppZone;
     p.anchor = 'bottom';
     p.flip = true;
-    p.pos = oppDefaultPos[i];
+    p.pos = p.basePos;
     const el = document.createElement('div');
     el.className = 'token opp-front';
     el.textContent = p.label;
@@ -307,8 +306,8 @@
   }
 
   function applyOppDefault(){
-    oppPlayers.forEach((p,i)=>{
-      p.pos = oppDefaultPos[i];
+    oppPlayers.forEach((p)=>{
+      p.pos = positionAt(p.basePos, 1);
       const c = posCoord[p.pos];
       setTarget(p, c.x, c.y);
     });
@@ -327,9 +326,15 @@
 
   function applyOppAttack(side){
     const c = oppAttackCoord[side];
-    setTarget(oppPlayers[1], c.attacker.x, c.attacker.y); // 相手2: アタッカー役
-    setTarget(oppPlayers[0], c.setter.x, c.setter.y);     // 相手1: セッター役
-    const rest = oppPlayers.slice(2);
+    const setter = oppPlayers.find(p=>p.id==='OPP_S');
+    let attackerId;
+    if(side==='left') attackerId='OPP_OH1';
+    else if(side==='right') attackerId='OPP_OH2';
+    else attackerId='OPP_MB1';
+    const attacker = oppPlayers.find(p=>p.id===attackerId);
+    setTarget(attacker, c.attacker.x, c.attacker.y);
+    setTarget(setter, c.setter.x, c.setter.y);
+    const rest = oppPlayers.filter(p=>p!==setter && p!==attacker);
     rest.forEach((p,i)=> setTarget(p, c.others[i].x, c.others[i].y));
     // 前衛/後衛の見た目は攻撃中も前衛扱いの色のままにする
     oppPlayers.forEach(p=>{
