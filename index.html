@@ -224,8 +224,9 @@
     center: {3:{x:0.50,y:0.07}, 2:{x:0.65,y:0.10}, 4:{x:0.35,y:0.10},
              6:{x:0.50,y:0.55}, 5:{x:0.18,y:0.78}, 1:{x:0.82,y:0.78}}
   };
-  // 守備時のセッター(S)の定位置。前衛/後衛どちらのローテでも、
-  // 相手の攻撃が始まる時点でセッターはネット中央寄りへ移動を終えている想定。
+  // 守備時、セッターが前衛のローテの場合の定位置（ネット中央寄りで
+  // ブロック・カバーに備える）。セッターが後衛の場合は他の後衛同様に
+  // defenseCoordの該当ポジションへ入り、相手の攻撃をレシーブする。
   const defenseSetterSpot = {x:0.58, y:0.16};
 
   const ATTACK_LINE = 1/3; // アタックライン（ネットから1/3の位置）
@@ -392,10 +393,11 @@
   function applyDefense(side){
     players.forEach(p=>{
       p.pos = positionAt(p.basePos, currentRotation);
-      if(p.id === 'S'){
-        // セッターは前衛/後衛どのローテでも、ネット中央寄りの定位置に移動済みとして扱う
+      if(p.id === 'S' && FRONT_POS.includes(p.pos)){
+        // 前衛のセッターは、ネット中央寄りの定位置（ブロック・カバー）に移動済みとして扱う
         setTarget(p, defenseSetterSpot.x, defenseSetterSpot.y);
       } else {
+        // 後衛のセッターは他の後衛と同様、自分のポジションでレシーブに備える
         const c = defenseCoord[side][p.pos];
         setTarget(p, c.x, c.y);
       }
@@ -417,8 +419,16 @@
     players.forEach(p=>{ p.pos = positionAt(p.basePos, currentRotation); });
     const setter = players.find(p=>p.id==='S');
     let spiker;
-    if(side==='left') spiker = players.find(p=>p.id==='OH1');
-    else if(side==='right') spiker = players.find(p=>p.id==='OH2');
+    if(side==='left'){
+      // レフト攻撃はOH1/OH2のうち前衛側が打つ。OH1とOH2は常に前後衛が
+      // 逆になるため、必ず前衛が見つかる。
+      spiker = players.find(p=>(p.id==='OH1'||p.id==='OH2') && FRONT_POS.includes(p.pos));
+    }
+    else if(side==='right'){
+      // ライト攻撃はOPが打つ（OPはセッターと前後衛が逆になるため、
+      // セッターが前衛のローテではOPは後衛になりバックアタックになる）。
+      spiker = players.find(p=>p.id==='OP');
+    }
     else {
       // センター攻撃はミドルブロッカー(MB1/MB2)のうち前衛側が打つ。
       // MB1とMB2は常に前後衛が逆になるため、必ず前衛が見つかる。
