@@ -8,6 +8,8 @@
   :root{
     --front:#e67e22;
     --back:#2980b9;
+    --opp-front:#c0392b;
+    --opp-back:#8e44ad;
     --accent:#27ae60;
   }
   *{box-sizing:border-box;}
@@ -21,41 +23,48 @@
     .panel{flex:1 1 38%;width:100%;}
   }
 
-  .court-outer{position:relative;height:100%;max-height:100%;aspect-ratio:0.62;width:auto;}
+  .court-outer{position:relative;height:100%;max-height:100%;aspect-ratio:0.5;width:auto;}
   .court{
     position:relative;width:100%;height:100%;
-    background:#1f7a3d;
     border:4px solid #fff;
     box-shadow:0 0 0 6px #14502a inset;
     touch-action:none;
     overflow:hidden;
+    background:#185c30;
   }
-  .net{position:absolute;top:-7px;left:-4px;right:-4px;height:7px;background:repeating-linear-gradient(90deg,#fff 0 10px,#222 10px 14px);}
-  .attack-line{position:absolute;left:0;right:0;top:33.3%;height:0;border-top:3px dashed rgba(255,255,255,0.85);}
+  .zone{position:absolute;left:0;width:100%;height:50%;}
+  .zone.opp{top:0;background:#1f7a3d;}
+  .zone.our{top:50%;background:#1f7a3d;}
+  .net{position:absolute;top:50%;left:-4px;right:-4px;height:7px;margin-top:-3px;background:repeating-linear-gradient(90deg,#fff 0 10px,#222 10px 14px);z-index:3;}
+  .attack-line{position:absolute;left:0;right:0;height:0;border-top:3px dashed rgba(255,255,255,0.85);}
+  .zone.our .attack-line{top:33.3%;}
+  .zone.opp .attack-line{bottom:33.3%;}
   .center-hint{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed rgba(255,255,255,0.25);}
-  .zone-label{position:absolute;color:rgba(255,255,255,0.45);font-size:clamp(10px,2.2vw,16px);font-weight:bold;transform:translate(-50%,-50%);pointer-events:none;user-select:none;}
+  .zone-label{position:absolute;color:rgba(255,255,255,0.45);font-size:clamp(9px,1.8vw,14px);font-weight:bold;transform:translate(-50%,-50%);pointer-events:none;user-select:none;}
 
   .token{
     position:absolute;
     width:44px;height:44px;
     border-radius:50%;
     display:flex;align-items:center;justify-content:center;
-    color:#fff;font-weight:bold;font-size:13px;
+    color:#fff;font-weight:bold;font-size:12px;
     transform:translate(-50%,-50%);
     box-shadow:0 2px 6px rgba(0,0,0,0.5);
     cursor:grab;
-    transition:left .55s ease, top .55s ease;
+    transition:left .55s ease, top .55s ease, bottom .55s ease;
     border:2px solid rgba(255,255,255,0.8);
     user-select:none;touch-action:none;
     z-index:5;
   }
   .token.front{background:var(--front);}
   .token.back{background:var(--back);}
+  .token.opp-front{background:var(--opp-front);}
+  .token.opp-back{background:var(--opp-back);}
   .token.dragging{transition:none;cursor:grabbing;z-index:10;}
 
   .draw-canvas{position:absolute;top:0;left:0;width:100%;height:100%;z-index:2;pointer-events:none;}
   .draw-canvas.active{pointer-events:auto;z-index:20;}
-  .draw-canvas.active ~ .token, .court.pen-mode .token{pointer-events:none;}
+  .court.pen-mode .token{pointer-events:none;}
 
   h2{font-size:15px;border-bottom:1px solid #444;padding-bottom:4px;margin:18px 0 8px;color:#9bd6ff;}
   h2:first-child{margin-top:0;}
@@ -68,7 +77,7 @@
   button.active{background:var(--accent);border-color:var(--accent);color:#fff;}
   button.danger{background:#7a2c2c;border-color:#a33;}
   button.danger:hover{background:#963a3a;}
-  .legend{display:flex;gap:14px;font-size:13px;margin-top:6px;}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin-top:6px;}
   .legend span{display:inline-flex;align-items:center;gap:5px;}
   .dot{width:12px;height:12px;border-radius:50%;display:inline-block;}
   .fb-list{display:flex;gap:14px;margin-top:8px;font-size:13px;}
@@ -85,18 +94,25 @@
   <div class="court-wrap">
     <div class="court-outer">
       <div class="court" id="court">
+        <div class="zone opp" id="oppZone">
+          <div class="attack-line"></div>
+          <div class="center-hint" style="left:33.3%"></div>
+          <div class="center-hint" style="left:66.6%"></div>
+        </div>
+        <div class="zone our" id="ourZone">
+          <div class="attack-line"></div>
+          <div class="center-hint" style="left:33.3%"></div>
+          <div class="center-hint" style="left:66.6%"></div>
+        </div>
         <div class="net"></div>
-        <div class="attack-line"></div>
-        <div class="center-hint" style="left:33.3%"></div>
-        <div class="center-hint" style="left:66.6%"></div>
         <canvas class="draw-canvas" id="drawCanvas"></canvas>
-        <!-- zone labels & tokens injected by JS -->
+        <!-- 駒・ゾーン番号は JS で生成 -->
       </div>
     </div>
   </div>
 
   <div class="panel">
-    <h2>① ローテーション学習</h2>
+    <h2>① ローテーション学習（自チーム）</h2>
     <div class="btn-row" id="rotationBtns"></div>
     <div class="fb-list">
       <div class="fb-col"><h3>前衛 (FRONT)</h3><div id="frontList"></div></div>
@@ -134,8 +150,10 @@
     </div>
 
     <div class="legend">
-      <span><span class="dot" style="background:var(--front)"></span>前衛</span>
-      <span><span class="dot" style="background:var(--back)"></span>後衛</span>
+      <span><span class="dot" style="background:var(--front)"></span>自チーム前衛</span>
+      <span><span class="dot" style="background:var(--back)"></span>自チーム後衛</span>
+      <span><span class="dot" style="background:var(--opp-front)"></span>相手前衛</span>
+      <span><span class="dot" style="background:var(--opp-back)"></span>相手後衛</span>
     </div>
   </div>
 </div>
@@ -144,7 +162,39 @@
 (function(){
   "use strict";
 
-  // ---------- データ定義 ----------
+  const ourZone = document.getElementById('ourZone');
+  const oppZone = document.getElementById('oppZone');
+  const court = document.getElementById('court');
+
+  // ---------- 共通: 配置座標ヘルパー ----------
+  // x,y は各ゾーン内の 0-1 正規化座標（y=0 がネット側、y=1 がベースライン側）
+  function setTarget(p, x, y){
+    p.x = x; p.y = y;
+    const dispX = p.flip ? (1 - x) : x;
+    p.el.style.left = (dispX * 100) + '%';
+    if (p.anchor === 'bottom'){
+      p.el.style.bottom = (y * 100) + '%';
+      p.el.style.top = '';
+    } else {
+      p.el.style.top = (y * 100) + '%';
+      p.el.style.bottom = '';
+    }
+  }
+
+  function addZoneLabels(zoneEl, coordMap, anchor){
+    Object.keys(coordMap).forEach(p=>{
+      const c = coordMap[p];
+      const lbl = document.createElement('div');
+      lbl.className = 'zone-label';
+      lbl.style.left = (c.x*100)+'%';
+      if (anchor === 'bottom') lbl.style.bottom = (c.y*100)+'%';
+      else lbl.style.top = (c.y*100)+'%';
+      lbl.textContent = p;
+      zoneEl.appendChild(lbl);
+    });
+  }
+
+  // ---------- 自チーム ----------
   const players = [
     {id:'S',   label:'S',   basePos:1},
     {id:'OH1', label:'OH1', basePos:2},
@@ -174,47 +224,44 @@
     center: {3:{x:0.50,y:0.07}, 2:{x:0.65,y:0.10}, 4:{x:0.35,y:0.10},
              6:{x:0.50,y:0.55}, 5:{x:0.18,y:0.78}, 1:{x:0.82,y:0.78}}
   };
+  // 守備時のセッター(S)の定位置。前衛/後衛どちらのローテでも、
+  // 相手の攻撃が始まる時点でセッターはネット中央寄りへ移動を終えている想定。
+  const defenseSetterSpot = {x:0.58, y:0.16};
+
+  const ATTACK_LINE = 1/3; // アタックライン（ネットから1/3の位置）
+  const SAFE_BACK_Y = 0.36; // 後衛選手をアタックラインより後ろに置く際の基準y
 
   const offenseSetter = {x:0.65,y:0.14};
+  // 前衛からのスパイク位置
   const offenseSpiker = {
     left:{x:0.15,y:0.07}, right:{x:0.85,y:0.07}, center:{x:0.50,y:0.06}
   };
+  // 後衛からのバックアタック位置（必ずアタックラインより後ろ）
+  const backAttackSpot = {
+    left:{x:0.25,y:0.40}, right:{x:0.75,y:0.40}
+  };
+  // ブロックフォロー（カバー）の隊形。各サイドとも、最も浅い1枠以外は
+  // アタックラインより後ろに置き、後衛選手が前に出ないようにしている。
   const offenseFollow = {
-    left:   [{x:0.35,y:0.30},{x:0.58,y:0.34},{x:0.32,y:0.58},{x:0.60,y:0.62}],
-    right:  [{x:0.65,y:0.30},{x:0.42,y:0.34},{x:0.68,y:0.58},{x:0.40,y:0.62}],
-    center: [{x:0.22,y:0.30},{x:0.78,y:0.30},{x:0.28,y:0.58},{x:0.72,y:0.58}]
+    left:   [{x:0.35,y:0.30},{x:0.58,y:0.40},{x:0.32,y:0.52},{x:0.60,y:0.62}],
+    right:  [{x:0.65,y:0.30},{x:0.42,y:0.40},{x:0.68,y:0.52},{x:0.40,y:0.62}],
+    center: [{x:0.50,y:0.22},{x:0.25,y:0.42},{x:0.75,y:0.42},{x:0.50,y:0.62}]
   };
 
   let currentRotation = 1;
 
-  // ---------- DOM構築 ----------
-  const court = document.getElementById('court');
-
-  // 簡易ゾーン番号ラベル
-  Object.keys(posCoord).forEach(p=>{
-    const c = posCoord[p];
-    const lbl = document.createElement('div');
-    lbl.className = 'zone-label';
-    lbl.style.left = (c.x*100)+'%';
-    lbl.style.top = (c.y*100)+'%';
-    lbl.textContent = p;
-    court.appendChild(lbl);
-  });
-
   players.forEach(p=>{
+    p.zone = ourZone;
+    p.anchor = 'top';
+    p.flip = false;
     const el = document.createElement('div');
     el.className = 'token';
     el.textContent = p.label;
     el.dataset.id = p.id;
-    court.appendChild(el);
+    ourZone.appendChild(el);
     p.el = el;
   });
-
-  function setTarget(p, x, y){
-    p.x = x; p.y = y;
-    p.el.style.left = (x*100)+'%';
-    p.el.style.top = (y*100)+'%';
-  }
+  addZoneLabels(ourZone, posCoord, 'top');
 
   function refreshFrontBackClasses(){
     players.forEach(p=>{
@@ -238,6 +285,77 @@
     });
   }
 
+  // ---------- 相手チーム ----------
+  const oppPlayers = [
+    {id:'OPP_S',   label:'S',   basePos:1},
+    {id:'OPP_OH1', label:'OH1', basePos:2},
+    {id:'OPP_MB1', label:'MB1', basePos:3},
+    {id:'OPP_OP',  label:'OP',  basePos:4},
+    {id:'OPP_OH2', label:'OH2', basePos:5},
+    {id:'OPP_MB2', label:'MB2', basePos:6},
+  ];
+
+  oppPlayers.forEach((p)=>{
+    p.zone = oppZone;
+    p.anchor = 'bottom';
+    p.flip = true;
+    p.pos = p.basePos;
+    const el = document.createElement('div');
+    el.className = 'token opp-front';
+    el.textContent = p.label;
+    el.dataset.id = p.id;
+    oppZone.appendChild(el);
+    p.el = el;
+  });
+  addZoneLabels(oppZone, posCoord, 'bottom');
+
+  const OPP_FRONT_POS = [2,3,4];
+  function refreshOppClasses(){
+    oppPlayers.forEach(p=>{
+      const isFront = OPP_FRONT_POS.includes(p.pos);
+      p.el.classList.toggle('opp-front', isFront);
+      p.el.classList.toggle('opp-back', !isFront);
+    });
+  }
+
+  function applyOppDefault(){
+    oppPlayers.forEach((p)=>{
+      p.pos = positionAt(p.basePos, 1);
+      const c = posCoord[p.pos];
+      setTarget(p, c.x, c.y);
+    });
+    refreshOppClasses();
+  }
+
+  // 相手の攻撃陣形（アタッカーが前に出て、他は後方支援の隊形になる）
+  const oppAttackCoord = {
+    left:   {attacker:{x:0.22,y:0.05}, setter:{x:0.55,y:0.07},
+             others:[{x:0.40,y:0.24},{x:0.66,y:0.30},{x:0.28,y:0.45},{x:0.78,y:0.48}]},
+    right:  {attacker:{x:0.78,y:0.05}, setter:{x:0.45,y:0.07},
+             others:[{x:0.60,y:0.24},{x:0.34,y:0.30},{x:0.72,y:0.45},{x:0.22,y:0.48}]},
+    center: {attacker:{x:0.50,y:0.04}, setter:{x:0.62,y:0.08},
+             others:[{x:0.34,y:0.22},{x:0.66,y:0.22},{x:0.24,y:0.45},{x:0.76,y:0.45}]}
+  };
+
+  function applyOppAttack(side){
+    const c = oppAttackCoord[side];
+    const setter = oppPlayers.find(p=>p.id==='OPP_S');
+    let attackerId;
+    if(side==='left') attackerId='OPP_OH1';
+    else if(side==='right') attackerId='OPP_OH2';
+    else attackerId='OPP_MB1';
+    const attacker = oppPlayers.find(p=>p.id===attackerId);
+    setTarget(attacker, c.attacker.x, c.attacker.y);
+    setTarget(setter, c.setter.x, c.setter.y);
+    const rest = oppPlayers.filter(p=>p!==setter && p!==attacker);
+    rest.forEach((p,i)=> setTarget(p, c.others[i].x, c.others[i].y));
+    // 前衛/後衛の見た目は攻撃中も前衛扱いの色のままにする
+    oppPlayers.forEach(p=>{
+      p.el.classList.add('opp-front');
+      p.el.classList.remove('opp-back');
+    });
+  }
+
   // ---------- 機能①: ローテーション ----------
   function applyRotation(n){
     currentRotation = n;
@@ -248,6 +366,7 @@
     });
     refreshFrontBackClasses();
     refreshFrontBackList();
+    applyOppDefault();
     setActive('rotationBtns', `S${n}`);
     setActive('defenseBtns', null);
     setActive('offenseBtns', null);
@@ -273,11 +392,17 @@
   function applyDefense(side){
     players.forEach(p=>{
       p.pos = positionAt(p.basePos, currentRotation);
-      const c = defenseCoord[side][p.pos];
-      setTarget(p, c.x, c.y);
+      if(p.id === 'S'){
+        // セッターは前衛/後衛どのローテでも、ネット中央寄りの定位置に移動済みとして扱う
+        setTarget(p, defenseSetterSpot.x, defenseSetterSpot.y);
+      } else {
+        const c = defenseCoord[side][p.pos];
+        setTarget(p, c.x, c.y);
+      }
     });
     refreshFrontBackClasses();
     refreshFrontBackList();
+    applyOppAttack(side);
     setActive('defenseBtns', side);
     setActive('offenseBtns', null);
   }
@@ -291,21 +416,48 @@
   function applyOffense(side){
     players.forEach(p=>{ p.pos = positionAt(p.basePos, currentRotation); });
     const setter = players.find(p=>p.id==='S');
-    let spikerId;
-    if(side==='left') spikerId='OH1';
-    else if(side==='right') spikerId='OH2';
+    let spiker;
+    if(side==='left') spiker = players.find(p=>p.id==='OH1');
+    else if(side==='right') spiker = players.find(p=>p.id==='OH2');
     else {
-      const mb3 = players.find(p=>(p.id==='MB1'||p.id==='MB2') && p.pos===3);
-      spikerId = mb3 ? mb3.id : 'MB1';
+      // センター攻撃はミドルブロッカー(MB1/MB2)のうち前衛側が打つ。
+      // MB1とMB2は常に前後衛が逆になるため、必ず前衛が見つかる。
+      spiker = players.find(p=>(p.id==='MB1'||p.id==='MB2') && FRONT_POS.includes(p.pos));
     }
-    const spiker = players.find(p=>p.id===spikerId);
     setTarget(setter, offenseSetter.x, offenseSetter.y);
-    setTarget(spiker, offenseSpiker[side].x, offenseSpiker[side].y);
+
+    // スパイカーが後衛の場合は、ネット際ではなくバックアタック位置に置く
+    const spikerIsFront = FRONT_POS.includes(spiker.pos);
+    const spikerSpot = (side !== 'center' && !spikerIsFront)
+      ? backAttackSpot[side]
+      : offenseSpiker[side];
+    setTarget(spiker, spikerSpot.x, spikerSpot.y);
+
+    // 残りのメンバーは、前衛をネット寄りの枠、後衛をアタックラインより
+    // 後ろの枠に割り当てる（後衛がアタックラインを越えないようにする）
     const rest = players.filter(p=>p!==setter && p!==spiker);
-    const slots = offenseFollow[side];
-    rest.forEach((p,i)=> setTarget(p, slots[i].x, slots[i].y));
+    const frontRest = rest.filter(p=>FRONT_POS.includes(p.pos));
+    const backRest = rest.filter(p=>!FRONT_POS.includes(p.pos));
+    const slots = [...offenseFollow[side]].sort((a,b)=>a.y-b.y);
+    const frontSlots = slots.slice(0, frontRest.length);
+    const backSlots = slots.slice(frontRest.length);
+    frontRest.forEach((p,i)=> setTarget(p, frontSlots[i].x, frontSlots[i].y));
+    backRest.forEach((p,i)=>{
+      const s = backSlots[i];
+      const y = Math.max(s.y, SAFE_BACK_Y);
+      setTarget(p, s.x, y);
+    });
+
+    // 念のため、後衛(セッター以外)がアタックラインより前にならないよう保険をかける
+    players.forEach(p=>{
+      if(p.id !== 'S' && !FRONT_POS.includes(p.pos) && p.y < ATTACK_LINE){
+        setTarget(p, p.x, SAFE_BACK_Y);
+      }
+    });
+
     refreshFrontBackClasses();
     refreshFrontBackList();
+    applyOppDefault();
     setActive('offenseBtns', side);
     setActive('defenseBtns', null);
   }
@@ -319,16 +471,9 @@
   let dragging = null;
   let penMode = false;
 
-  function clientToCourtPct(clientX, clientY){
-    const rect = court.getBoundingClientRect();
-    let x = (clientX - rect.left) / rect.width;
-    let y = (clientY - rect.top) / rect.height;
-    x = Math.min(1, Math.max(0, x));
-    y = Math.min(1, Math.max(0, y));
-    return {x,y};
-  }
+  const allTokens = players.concat(oppPlayers);
 
-  players.forEach(p=>{
+  allTokens.forEach(p=>{
     p.el.addEventListener('pointerdown', e=>{
       if(penMode) return;
       dragging = p;
@@ -339,10 +484,18 @@
 
   court.addEventListener('pointermove', e=>{
     if(!dragging) return;
-    const {x,y} = clientToCourtPct(e.clientX, e.clientY);
-    dragging.x = x; dragging.y = y;
+    const rect = dragging.zone.getBoundingClientRect();
+    let x = (e.clientX - rect.left) / rect.width;
+    let y = (e.clientY - rect.top) / rect.height;
+    x = Math.min(1, Math.max(0, x));
+    y = Math.min(1, Math.max(0, y));
     dragging.el.style.left = (x*100)+'%';
     dragging.el.style.top = (y*100)+'%';
+    dragging.el.style.bottom = '';
+    // 以後はゾーン上端基準の座標として保持する（自由配置のため反転/下基準は解除）
+    dragging.anchor = 'top';
+    dragging.flip = false;
+    dragging.x = x; dragging.y = y;
   });
 
   function endDrag(){
@@ -361,8 +514,6 @@
 
   function resizeCanvas(){
     const rect = court.getBoundingClientRect();
-    const img = ctx.getImageData ? null : null;
-    // 既存の描画を保持するため一時退避
     let backup = null;
     if(canvas.width > 0 && canvas.height > 0){
       backup = document.createElement('canvas');
@@ -424,6 +575,8 @@
   document.getElementById('resetBtn').addEventListener('click', ()=>{
     setPenMode(false);
     ctx.clearRect(0,0,canvas.width,canvas.height);
+    players.forEach(p=>{ p.anchor='top'; p.flip=false; });
+    oppPlayers.forEach(p=>{ p.anchor='bottom'; p.flip=true; });
     applyRotation(1);
   });
 
